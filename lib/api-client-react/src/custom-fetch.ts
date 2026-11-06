@@ -337,6 +337,18 @@ export async function customFetch<T = unknown>(
 
   const headers = mergeHeaders(isRequest(input) ? input.headers : undefined, headersInit);
 
+  const requestUrl = resolveUrl(input);
+  if (requestUrl.startsWith("/api/") && typeof window !== "undefined") {
+    const telegramInitData = (
+      window as Window & {
+        Telegram?: { WebApp?: { initData?: string } };
+      }
+    ).Telegram?.WebApp?.initData;
+    if (telegramInitData && !headers.has("x-telegram-init-data")) {
+      headers.set("x-telegram-init-data", telegramInitData);
+    }
+  }
+
   if (
     typeof init.body === "string" &&
     !headers.has("content-type") &&

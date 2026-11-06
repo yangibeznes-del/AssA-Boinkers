@@ -3,13 +3,17 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Secure Telegram Mini App game and administration API. All game endpoints require a valid Telegram Web App initData value in X-Telegram-Init-Data.
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: game
+    description: Player game state and reward claims
+  - name: admin
+    description: Administrator user and reward management
 paths:
   /healthz:
     get:
@@ -24,6 +28,320 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /game/state:
+    get:
+      operationId: getGameState
+      tags: [game]
+      summary: Get the authenticated player's game state
+      responses:
+        "200":
+          description: Current player, progress, tasks, and Telegram referral link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameState"
+        "401":
+          description: Missing or invalid Telegram Web App data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /game/spins:
+    post:
+      operationId: spinGame
+      tags: [game]
+      summary: Perform one server-verified spin
+      responses:
+        "200":
+          description: Spin result and updated player balance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SpinResult"
+        "401":
+          description: Missing or invalid Telegram Web App data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Not enough coins
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /game/daily-bonus:
+    post:
+      operationId: claimDailyBonus
+      tags: [game]
+      summary: Claim the daily bonus after the server-enforced cooldown
+      responses:
+        "200":
+          description: Bonus claim and updated player balance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyBonusResult"
+        "401":
+          description: Missing or invalid Telegram Web App data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: The 24-hour cooldown has not elapsed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyBonusCooldown"
+  /game/tasks/{taskKey}/claim:
+    post:
+      operationId: claimGameTask
+      tags: [game]
+      summary: Claim an eligible task reward once
+      parameters:
+        - name: taskKey
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Task reward and updated player balance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskClaimResult"
+        "401":
+          description: Missing or invalid Telegram Web App data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Task is incomplete or was already claimed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /game/referrals:
+    get:
+      operationId: getReferralSummary
+      tags: [game]
+      summary: Get the player's unique referral link and verified referrals
+      responses:
+        "200":
+          description: Referral link and confirmed referral summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferralSummary"
+        "401":
+          description: Missing or invalid Telegram Web App data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/users:
+    get:
+      operationId: listAdminUsers
+      tags: [admin]
+      summary: Search and list users for an administrator
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Paged user list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUserPage"
+        "401":
+          description: Missing or invalid Telegram Web App data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Telegram user is not an administrator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/users/{telegramId}/coins:
+    post:
+      operationId: adjustAdminUserCoins
+      tags: [admin]
+      summary: Adjust a user's coin balance and record the administrator action
+      parameters:
+        - name: telegramId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CoinAdjustmentInput"
+      responses:
+        "200":
+          description: Updated user balance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoinAdjustmentResult"
+        "400":
+          description: Invalid adjustment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid Telegram Web App data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Telegram user is not an administrator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/rewards:
+    get:
+      operationId: getAdminRewards
+      tags: [admin]
+      summary: Get configurable rewards and task definitions
+      responses:
+        "200":
+          description: Current reward settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminRewardConfig"
+        "401":
+          description: Missing or invalid Telegram Web App data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Telegram user is not an administrator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateAdminRewards
+      tags: [admin]
+      summary: Update daily bonus, referral, and spin rewards
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminRewardConfigInput"
+      responses:
+        "200":
+          description: Updated reward settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminRewardConfig"
+        "400":
+          description: Invalid reward settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid Telegram Web App data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Telegram user is not an administrator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /admin/tasks/{taskKey}:
+    patch:
+      operationId: updateAdminTask
+      tags: [admin]
+      summary: Update an existing task and its reward
+      parameters:
+        - name: taskKey
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminTaskInput"
+      responses:
+        "200":
+          description: Updated task definition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminTask"
+        "400":
+          description: Invalid task definition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Missing or invalid Telegram Web App data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Telegram user is not an administrator
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +351,303 @@ components:
           type: string
       required:
         - status
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]
+    GameTask:
+      type: object
+      properties:
+        key:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        reward:
+          type: integer
+        active:
+          type: boolean
+        complete:
+          type: boolean
+        claimed:
+          type: boolean
+      required: [key, title, description, reward, active, complete, claimed]
+    GameState:
+      type: object
+      properties:
+        telegramId:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: ["string", "null"]
+        username:
+          type: ["string", "null"]
+        coins:
+          type: integer
+        spins:
+          type: integer
+        experience:
+          type: integer
+        level:
+          type: integer
+        streak:
+          type: integer
+        lastDailyBonusAt:
+          type: ["string", "null"]
+          format: date-time
+        nextDailyBonusAt:
+          type: ["string", "null"]
+          format: date-time
+        bonusAvailable:
+          type: boolean
+        dailyBonusReward:
+          type: integer
+        spinCost:
+          type: integer
+        referralCode:
+          type: string
+        referralLink:
+          type: string
+        referralCount:
+          type: integer
+        isAdmin:
+          type: boolean
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/GameTask"
+      required:
+        - telegramId
+        - firstName
+        - lastName
+        - username
+        - coins
+        - spins
+        - experience
+        - level
+        - streak
+        - lastDailyBonusAt
+        - nextDailyBonusAt
+        - bonusAvailable
+        - dailyBonusReward
+        - spinCost
+        - referralCode
+        - referralLink
+        - referralCount
+        - isAdmin
+        - tasks
+    SpinResult:
+      type: object
+      properties:
+        coins:
+          type: integer
+        spins:
+          type: integer
+        coinsWon:
+          type: integer
+        cost:
+          type: integer
+        experience:
+          type: integer
+        level:
+          type: integer
+      required: [coins, spins, coinsWon, cost, experience, level]
+    DailyBonusResult:
+      type: object
+      properties:
+        coins:
+          type: integer
+        reward:
+          type: integer
+        streak:
+          type: integer
+        nextAvailableAt:
+          type: string
+          format: date-time
+        experience:
+          type: integer
+        level:
+          type: integer
+      required: [coins, reward, streak, nextAvailableAt, experience, level]
+    DailyBonusCooldown:
+      type: object
+      properties:
+        error:
+          type: string
+        nextAvailableAt:
+          type: string
+          format: date-time
+      required: [error, nextAvailableAt]
+    TaskClaimResult:
+      type: object
+      properties:
+        taskKey:
+          type: string
+        coins:
+          type: integer
+        reward:
+          type: integer
+        experience:
+          type: integer
+        level:
+          type: integer
+      required: [taskKey, coins, reward, experience, level]
+    ReferralEntry:
+      type: object
+      properties:
+        telegramId:
+          type: string
+        firstName:
+          type: string
+        joinedAt:
+          type: string
+          format: date-time
+        reward:
+          type: integer
+      required: [telegramId, firstName, joinedAt, reward]
+    ReferralSummary:
+      type: object
+      properties:
+        referralCode:
+          type: string
+        referralLink:
+          type: string
+        totalReferrals:
+          type: integer
+        totalRewarded:
+          type: integer
+        rewardPerReferral:
+          type: integer
+        referrals:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReferralEntry"
+      required: [referralCode, referralLink, totalReferrals, totalRewarded, rewardPerReferral, referrals]
+    AdminUser:
+      type: object
+      properties:
+        telegramId:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: ["string", "null"]
+        username:
+          type: ["string", "null"]
+        coins:
+          type: integer
+        spins:
+          type: integer
+        experience:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        referralCount:
+          type: integer
+      required: [telegramId, firstName, lastName, username, coins, spins, experience, createdAt, referralCount]
+    AdminUserPage:
+      type: object
+      properties:
+        users:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminUser"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+      required: [users, total, limit, offset]
+    CoinAdjustmentInput:
+      type: object
+      properties:
+        delta:
+          type: integer
+          minimum: -1000000
+          maximum: 1000000
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 160
+      required: [delta, reason]
+    CoinAdjustmentResult:
+      type: object
+      properties:
+        telegramId:
+          type: string
+        coins:
+          type: integer
+        delta:
+          type: integer
+      required: [telegramId, coins, delta]
+    AdminTask:
+      type: object
+      properties:
+        key:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        reward:
+          type: integer
+        active:
+          type: boolean
+        type:
+          type: string
+      required: [key, title, description, reward, active, type]
+    AdminRewardConfig:
+      type: object
+      properties:
+        dailyBonusReward:
+          type: integer
+        referralReward:
+          type: integer
+        spinCost:
+          type: integer
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminTask"
+      required: [dailyBonusReward, referralReward, spinCost, tasks]
+    AdminRewardConfigInput:
+      type: object
+      properties:
+        dailyBonusReward:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        referralReward:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        spinCost:
+          type: integer
+          minimum: 1
+          maximum: 100000
+      required: [dailyBonusReward, referralReward, spinCost]
+    AdminTaskInput:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type: string
+          minLength: 1
+          maxLength: 200
+        reward:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        active:
+          type: boolean
+      required: [title, description, reward, active]
 
