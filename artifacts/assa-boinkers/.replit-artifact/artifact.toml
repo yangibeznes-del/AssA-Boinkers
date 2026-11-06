@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "AssA Boinkers"
+description = "A Russian-language Telegram Mini App game for spinning, collecting coins, claiming daily rewards, completing tasks, inviting friends, and leveling up."
+version = "1.0.0"
+id = "artifacts/assa-boinkers"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25016
+
+[services.development]
+run = "pnpm --filter @workspace/assa-boinkers run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/assa-boinkers", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/assa-boinkers/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25016"
+BASE_PATH = "/"

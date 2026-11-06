@@ -1,0 +1,1 @@
+- [AssA Boinkers product scope](assa-boinkers-product.md) — Russian-language Telegram Mini App for coin spins, daily rewards, tasks, referrals, profile, and levels.
