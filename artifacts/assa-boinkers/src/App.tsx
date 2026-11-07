@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   getGetAdminRewardsQueryKey,
@@ -31,6 +31,7 @@ import { Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
 
 const queryClient = new QueryClient();
 const fmt = (value: number) => value.toLocaleString('ru-RU');
+const arenaStyle = { '--arena-image': `url("${import.meta.env.BASE_URL}images/arcade-arena.webp")` } as CSSProperties;
 
 function errorStatus(error: unknown): number | undefined {
   if (!error || typeof error !== 'object') return undefined;
@@ -67,6 +68,7 @@ function GameHome() {
   const [spinResult, setSpinResult] = useState('');
   const [activeSection, setActiveSection] = useState('game');
   const [spinning, setSpinning] = useState(false);
+  const [winMoment, setWinMoment] = useState(false);
   const [cooldown, setCooldown] = useState('');
   const state = stateQuery.data as GameState | undefined;
 
@@ -103,16 +105,20 @@ function GameHome() {
   };
   const handleSpin = async () => {
     if (spinning || state.coins < state.spinCost) return;
-    setSpinning(true); setSpinResult('');
+    setSpinning(true); setSpinResult(''); setWinMoment(false);
     try {
       const result = await spinMutation.mutateAsync();
+      if (result.coinsWon > 0) {
+        setWinMoment(true);
+        window.setTimeout(() => setWinMoment(false), 1500);
+      }
       setSpinResult(result.coinsWon > 0 ? `Выпало ${fmt(result.coinsWon)} монет` : 'В этот раз без выигрыша. Следующий может быть удачнее');
       setNotice(result.coinsWon > 0 ? `Вы выиграли ${fmt(result.coinsWon)} монет` : 'Попробуйте ещё раз — удача рядом');
       refreshPlayer();
     } catch (error) {
       setNotice(friendlyError(error, 'Не удалось завершить вращение. Попробуйте ещё раз'));
     } finally {
-      window.setTimeout(() => setSpinning(false), 850);
+      window.setTimeout(() => setSpinning(false), 1800);
     }
   };
   const handleBonus = async () => {
@@ -155,7 +161,7 @@ function GameHome() {
   const remainingText = cooldown ? `Повторно через ${Math.max(1, Math.ceil((new Date(cooldown).getTime() - Date.now()) / 1000))} сек.` : '';
 
   return (
-    <main className="game-shell">
+    <main className="game-shell" style={arenaStyle}>
       {notice && <div className="toast-message" role="status" data-testid="status-feedback">{notice}</div>}
       <div className="game-wrap">
         <header className="topbar">
@@ -176,12 +182,15 @@ function GameHome() {
           </div>
         </section>
         <div className="game-grid" id="game">
-          <section className="panel game-area">
+          <section className={`panel game-area ${winMoment ? 'win-moment' : ''}`}>
             <div className="eyebrow">Крутить — значит расти</div><h1 className="game-title">Поймай свой буст</h1>
             <p className="game-subtitle">Каждое вращение приближает к следующему уровню</p>
-            <div className={`reel ${spinning ? 'spinning' : ''}`} aria-label={spinning ? 'Вращение барабанов' : 'Барабаны игры'} data-testid="display-game-reels"><div className="reel-cell"><Coins size={31} /></div><div className="reel-cell"><Zap size={33} /></div><div className="reel-cell"><Medal size={32} /></div></div>
+            <img className="hero-mascots" src={`${import.meta.env.BASE_URL}images/mascot-duo.webp`} alt="Пурпурный и оранжевый герои AssA Boinkers" />
+            <span className="coin-orbit" aria-hidden="true" />
+            {winMoment && <div className="coin-burst" aria-hidden="true">{Array.from({ length: 8 }, (_, index) => <span key={index} />)}</div>}
+            <div className={`reel ${spinning ? 'spinning' : ''}`} aria-label={spinning ? 'Колесо удачи вращается' : 'Колесо удачи'} data-testid="display-game-reels"><div className="reel-cell"><Coins size={31} /></div><div className="reel-cell"><Zap size={33} /></div><div className="reel-cell"><Medal size={32} /></div></div>
             <button className="spin-button" onClick={handleSpin} disabled={spinning || spinMutation.isPending || state.coins < state.spinCost} data-testid="button-spin">
-              {spinning || spinMutation.isPending ? 'Крутим барабаны…' : <><RotateCw size={17} style={{ verticalAlign: '-3px', marginRight: 8 }} />КРУТИТЬ</>}
+              {spinning || spinMutation.isPending ? 'Колесо крутится…' : <><RotateCw size={17} style={{ verticalAlign: '-3px', marginRight: 8 }} />КРУТИТЬ</>}
             </button>
             <div className="spin-cost" data-testid="text-spin-cost">Стоимость вращения: <b>{fmt(state.spinCost)} монет</b></div>
             <div className="result-note" aria-live="polite" data-testid="text-spin-result">{spinning ? 'Барабаны уже в движении' : spinResult || 'Твой следующий ход может всё изменить'}</div>
@@ -246,9 +255,9 @@ function GameHome() {
 
 function AdminGate() {
   const state = useGetGameState();
-  if (state.isLoading) return <main className="game-shell"><div className="game-wrap loading-wrap"><div className="skeleton skeleton-title" /><div className="skeleton skeleton-panel" /></div></main>;
-  if (state.isError) return <main className="game-shell"><div className="game-wrap"><QueryNotice error={state.error} retry={() => void state.refetch()} fallback="Не удалось проверить права доступа." /></div></main>;
-  if (!state.data?.isAdmin) return <main className="game-shell"><div className="game-wrap"><div className="query-notice" role="alert" data-testid="status-admin-forbidden"><ShieldCheck size={22} /><div><strong>Доступ запрещён</strong><p>Административная панель доступна только администраторам.</p></div><a className="small-button back-button" href="/" data-testid="link-back-game"><ArrowLeft size={15} />Вернуться в игру</a></div></div></main>;
+  if (state.isLoading) return <main className="game-shell" style={arenaStyle}><div className="game-wrap loading-wrap"><div className="skeleton skeleton-title" /><div className="skeleton skeleton-panel" /></div></main>;
+  if (state.isError) return <main className="game-shell" style={arenaStyle}><div className="game-wrap"><QueryNotice error={state.error} retry={() => void state.refetch()} fallback="Не удалось проверить права доступа." /></div></main>;
+  if (!state.data?.isAdmin) return <main className="game-shell" style={arenaStyle}><div className="game-wrap"><div className="query-notice" role="alert" data-testid="status-admin-forbidden"><ShieldCheck size={22} /><div><strong>Доступ запрещён</strong><p>Административная панель доступна только администраторам.</p></div><a className="small-button back-button" href="/" data-testid="link-back-game"><ArrowLeft size={15} />Вернуться в игру</a></div></div></main>;
   return <AdminPanel />;
 }
 
@@ -321,7 +330,7 @@ function AdminPanel() {
     } catch (error) { setNotice(friendlyError(error, 'Не удалось сохранить задание')); }
   };
 
-  return <main className="game-shell admin-shell">
+  return <main className="game-shell admin-shell" style={arenaStyle}>
     {notice && <div className="toast-message" role="status" data-testid="status-admin-feedback">{notice}</div>}
     <div className="game-wrap admin-wrap">
       <header className="topbar"><a href="/" className="brand brand-link" data-testid="link-admin-home"><span className="brand-mark"><Sparkles size={19} /></span>AssA Boinkers</a><a href="/" className="admin-link" data-testid="link-admin-back"><ArrowLeft size={15} />В игру</a></header>
