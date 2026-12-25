@@ -338,7 +338,7 @@ export async function customFetch<T = unknown>(
   const headers = mergeHeaders(isRequest(input) ? input.headers : undefined, headersInit);
 
   const requestUrl = resolveUrl(input);
-  if (requestUrl.startsWith("/api/") && typeof window !== "undefined") {
+  if (typeof window !== "undefined" && new URL(requestUrl, window.location.origin).pathname.startsWith("/api/")) {
     const telegramInitData = (
       window as Window & {
         Telegram?: { WebApp?: { initData?: string } };
