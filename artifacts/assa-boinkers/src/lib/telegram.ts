@@ -8,6 +8,7 @@ export interface TelegramUser {
 interface TelegramWebApp {
   ready: () => void;
   expand: () => void;
+  initData?: string;
   initDataUnsafe?: {
     user?: TelegramUser;
   };
